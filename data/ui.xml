@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/org/gtk/my3Dalgos">
+    <file>main-window.ui</file>
+    <file>file-chooser.ui</file>
+  </gresource>
+</gresources>
