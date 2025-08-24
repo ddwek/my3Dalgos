@@ -1,3 +1,32 @@
+2025-08-24  Daniel Dwek  <dwekdaniel@gmail.com>
+
+	0.2.0 Release
+	* src/CalcObjects.py: Removed @raw_data as the only one positional
+	  argument that plenty of methods had to return the same input data
+	  as output.
+
+	* src/CalcObjects.py: @Object['faces_order'] doesn't save the color
+	  of each face any longer.
+
+	* src/DrawArea.py: New method render_face() made from lines of an
+	  old src/MainBuilder.py.
+
+	* src/MainBuilder.py: calc_rotation() and calc_rotation_entity() were
+	  rewritten to be less hardcoded and more parameterized.
+
+	* src/MainBuilder.py: misc_remove_duplicates() working OK now.
+
+	* src/my3DalgosFile.py: Removed @_object_data{}. Now we have just one
+	  dictionary for the POV and multiple lists for loading from
+	  persistent storage a lot of info such as vertices, edges, faces,
+	  among others.
+
+	* src/my3DalgosFile.py: Added get_rotation_center() and
+	  get_rotation_normal() to get the right data from object files on
+	  two new sections, 'RotationCenter' and 'RotationNormal'
+
+	* src/Globals.py: 'fill_lst = []' was renamed to 'faces_order = []'
+
 2025-08-16  Daniel Dwek  <dwekdaniel@gmail.com>
 
 	0.1.0 Release
