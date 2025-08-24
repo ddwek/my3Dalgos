@@ -16,7 +16,14 @@
 #  along with my3Dalgos.  If not, see <http://www.gnu.org/licenses/>.
 
 class my3DalgosFile ():
-    _object_data = {}
+    pov = {}
+    vertex = []
+    edge = []
+    face = []
+    center = []
+    normal = []
+    rotation_center = []
+    rotation_normal = []
 
     # By the time I realized that Python has built-in support for .csv
     # parsing, I'd already written my own methods to do that and now
@@ -29,6 +36,8 @@ class my3DalgosFile ():
         self.load_sect (data, "Face", 3)
         self.load_sect (data, "Center", 2)
         self.load_sect (data, "Normal", 2)
+        self.load_sect (data, "RotationCenter", 3)
+        self.load_sect (data, "RotationNormal", 3)
 
     def load_file (self, my3Dalgos_file):
         with open (my3Dalgos_file, 'r') as f:
@@ -51,6 +60,10 @@ class my3DalgosFile ():
             sect_str = "[Center = "
         elif (sect == "Normal"):
             sect_str = "[Normal = "
+        elif (sect == "RotationCenter"):
+            sect_str = "[RotationCenter = "
+        elif (sect == "RotationNormal"):
+            sect_str = "[RotationNormal = "
 
         s = text.find (sect_str)
         e = text.find ("]", s)
@@ -61,23 +74,29 @@ class my3DalgosFile ():
         total = int (digits)
 
         if (sect == "Pov"):
-            dict_str = 'pov_data'
+            keyword = 'pov'
             exp_type = 'float'
         elif (sect == "Vertex"):
-            dict_str = 'vtx_data'
+            keyword = 'vertex'
             exp_type = 'float'
         elif (sect == "Edge"):
-            dict_str = 'edg_data'
+            keyword = 'edge'
             exp_type = 'int'
         elif (sect == "Face"):
-            dict_str = 'fce_data'
+            keyword = 'face'
             exp_type = 'int'
         elif (sect == "Center"):
-            dict_str = 'cnt_data'
+            keyword = 'center'
             exp_type = 'float'
         elif (sect == "Normal"):
-            dict_str = 'nml_data'
+            keyword = 'normal'
             exp_type = 'float'
+        elif (sect == "RotationCenter"):
+            keyword = 'rotation_center'
+            exp_type = 'int'
+        elif (sect == "RotationNormal"):
+            keyword = 'rotation_normal'
+            exp_type = 'int'
 
         n_commas = 0
         digits = ""
@@ -97,63 +116,79 @@ class my3DalgosFile ():
                             values += [int (digits) for i in range (1)]
                         n_commas += 1
                     else:
-                        self._object_data[dict_str] = values
+                        if (keyword == 'pov'):
+                            self.pov = dict (zip ('xyz', values))
+                        elif (keyword == 'vertex'):
+                            self.vertex.append (dict (zip ('xyz', values)))
+                        elif (keyword == 'edge'):
+                            self.edge.append (dict (zip ('ab', values)))
+                        elif (keyword == 'face'):
+                            self.face.append (dict (zip ('abcd', values)))
+                        elif (keyword == 'center'):
+                            self.center.append (dict (zip ('xyz', values)))
+                        elif (keyword == 'normal'):
+                            self.normal.append (dict (zip ('xyz', values)))
+                        elif (keyword == 'rotation_center'):
+                            self.rotation_center.append (dict (zip ('abcd', values)))
+                        elif (keyword == 'rotation_normal'):
+                            self.rotation_normal.append (dict (zip ('abcd', values)))
+                        del values[:]
                         n_commas = 0
                     digits = ""
 
     def get_pov (self):
-        x = self._object_data['pov_data'][0]
-        y = self._object_data['pov_data'][1]
-        z = self._object_data['pov_data'][2]
+        x = self.pov['x']
+        y = self.pov['y']
+        z = self.pov['z']
         return { 'x': x, 'y': y, 'z': z }
 
-    # This is going to change in future versions due to it only works with
-    # large lists where we save the info for each vertex / edge / face as
-    # data to be deserialized after
     def get_n_vertex (self):
-        return len (self._object_data['vtx_data']) // 3
+        return len (self.vertex)
 
-    def get_vertex (self, n_vtx):
-        x = self._object_data['vtx_data'][n_vtx * 3 + 0]
-        y = self._object_data['vtx_data'][n_vtx * 3 + 1]
-        z = self._object_data['vtx_data'][n_vtx * 3 + 2]
+    def get_vertex (self, numbers, n_vtx):
+        if (numbers == True):
+            return self.vertex[n_vtx]
+        x = self.vertex[n_vtx]['x']
+        y = self.vertex[n_vtx]['y']
+        z = self.vertex[n_vtx]['z']
         return { 'x': x, 'y': y, 'z': z }
 
     def get_n_edges (self):
-        return len (self._object_data['edg_data']) // 2
+        return len (self.edge)
 
-    def get_edge (self, n_edge):
-        x0 = self._object_data['vtx_data'][self._object_data['edg_data'][n_edge * 2 + 0] * 3 + 0]
-        y0 = self._object_data['vtx_data'][self._object_data['edg_data'][n_edge * 2 + 0] * 3 + 1]
-        z0 = self._object_data['vtx_data'][self._object_data['edg_data'][n_edge * 2 + 0] * 3 + 2]
-
-        x1 = self._object_data['vtx_data'][self._object_data['edg_data'][n_edge * 2 + 1] * 3 + 0]
-        y1 = self._object_data['vtx_data'][self._object_data['edg_data'][n_edge * 2 + 1] * 3 + 1]
-        z1 = self._object_data['vtx_data'][self._object_data['edg_data'][n_edge * 2 + 1] * 3 + 2]
-
+    def get_edge (self, numbers, n_edge):
+        if (numbers == True):
+            return self.edge[n_edge]
+        x0 = self.vertex[self.edge[n_edge]['a']]['x']
+        y0 = self.vertex[self.edge[n_edge]['a']]['y']
+        z0 = self.vertex[self.edge[n_edge]['a']]['z']
+        x1 = self.vertex[self.edge[n_edge]['b']]['x']
+        y1 = self.vertex[self.edge[n_edge]['b']]['y']
+        z1 = self.vertex[self.edge[n_edge]['b']]['z']
         kwargs = { 'x0': x0, 'y0': y0, 'z0': z0, 'x1': x1, 'y1': y1, 'z1': z1 }
         return kwargs
 
     def get_n_faces (self):
-        return len (self._object_data['fce_data']) // 4
+        return len (self.face)
 
-    def get_face (self, n_face):
-        x0 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 0] * 3 + 0]
-        y0 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 0] * 3 + 1]
-        z0 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 0] * 3 + 2]
+    def get_face (self, numbers, n_face):
+        if (numbers == True):
+            return self.face[n_face]
+        x0 = self.vertex[self.face[n_face]['a']]['x']
+        y0 = self.vertex[self.face[n_face]['a']]['y']
+        z0 = self.vertex[self.face[n_face]['a']]['z']
 
-        x1 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 1] * 3 + 0]
-        y1 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 1] * 3 + 1]
-        z1 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 1] * 3 + 2]
+        x1 = self.vertex[self.face[n_face]['b']]['x']
+        y1 = self.vertex[self.face[n_face]['b']]['y']
+        z1 = self.vertex[self.face[n_face]['b']]['z']
 
-        x2 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 2] * 3 + 0]
-        y2 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 2] * 3 + 1]
-        z2 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 2] * 3 + 2]
+        x2 = self.vertex[self.face[n_face]['c']]['x']
+        y2 = self.vertex[self.face[n_face]['c']]['y']
+        z2 = self.vertex[self.face[n_face]['c']]['z']
 
-        x3 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 3] * 3 + 0]
-        y3 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 3] * 3 + 1]
-        z3 = self._object_data['vtx_data'][self._object_data['fce_data'][n_face * 4 + 3] * 3 + 2]
-
+        x3 = self.vertex[self.face[n_face]['d']]['x']
+        y3 = self.vertex[self.face[n_face]['d']]['y']
+        z3 = self.vertex[self.face[n_face]['d']]['z']
         kwargs = { 'x0': x0, 'y0': y0, 'z0': z0,
                    'x1': x1, 'y1': y1, 'z1': z1,
                    'x2': x2, 'y2': y2, 'z2': z2,
@@ -161,19 +196,77 @@ class my3DalgosFile ():
         return kwargs
 
     def get_n_centers (self):
-        return len (self._object_data['cnt_data']) // 3
+        return len (self.center)
 
-    def get_center (self, n_cnt):
-        x = self._object_data['cnt_data'][n_cnt * 3 + 0]
-        y = self._object_data['cnt_data'][n_cnt * 3 + 1]
-        z = self._object_data['cnt_data'][n_cnt * 3 + 2]
+    def get_center (self, numbers, n_center):
+        if (numbers == True):
+            return self.center[n_center]
+        x = self.center[n_center]['x']
+        y = self.center[n_center]['y']
+        z = self.center[n_center]['z']
         return { 'x': x, 'y': y, 'z': z }
 
     def get_n_normals (self):
-        return len (self._object_data['nml_data']) // 3
+        return len (self.normal)
 
-    def get_normal (self, n_nml):
-        x = self._object_data['nml_data'][n_nml * 3 + 0]
-        y = self._object_data['nml_data'][n_nml * 3 + 1]
-        z = self._object_data['nml_data'][n_nml * 3 + 2]
+    def get_normal (self, numbers, n_normal):
+        if (numbers == True):
+            return self.normal[n_normal]
+        x = self.normal[n_normal]['x']
+        y = self.normal[n_normal]['y']
+        z = self.normal[n_normal]['z']
         return { 'x': x, 'y': y, 'z': z }
+
+    def get_n_rotation_centers (self):
+        return len (self.rotation_center)
+
+    def get_rotation_center (self, numbers, n_face):
+        if (numbers == True):
+            return self.rotation_center[n_face]
+        x0 = self.vertex[self.rotation_center[n_face]['a']]['x']
+        y0 = self.vertex[self.rotation_center[n_face]['a']]['y']
+        z0 = self.vertex[self.rotation_center[n_face]['a']]['z']
+
+        x1 = self.vertex[self.rotation_center[n_face]['b']]['x']
+        y1 = self.vertex[self.rotation_center[n_face]['b']]['y']
+        z1 = self.vertex[self.rotation_center[n_face]['b']]['z']
+
+        x2 = self.vertex[self.rotation_center[n_face]['c']]['x']
+        y2 = self.vertex[self.rotation_center[n_face]['c']]['y']
+        z2 = self.vertex[self.rotation_center[n_face]['c']]['z']
+
+        x3 = self.vertex[self.rotation_center[n_face]['d']]['x']
+        y3 = self.vertex[self.rotation_center[n_face]['d']]['y']
+        z3 = self.vertex[self.rotation_center[n_face]['d']]['z']
+        kwargs = { 'x0': x0, 'y0': y0, 'z0': z0,
+                   'x1': x1, 'y1': y1, 'z1': z1,
+                   'x2': x2, 'y2': y2, 'z2': z2,
+                   'x3': x3, 'y3': y3, 'z3': z3 }
+        return kwargs
+
+    def get_n_rotation_normals (self):
+        return len (self.rotation_normal)
+
+    def get_rotation_normal (self, numbers, n_face):
+        if (numbers == True):
+            return self.rotation_normal[n_face]
+        x0 = self.vertex[self.rotation_normal[n_face]['a']]['x']
+        y0 = self.vertex[self.rotation_normal[n_face]['a']]['y']
+        z0 = self.vertex[self.rotation_normal[n_face]['a']]['z']
+
+        x1 = self.vertex[self.rotation_normal[n_face]['b']]['x']
+        y1 = self.vertex[self.rotation_normal[n_face]['b']]['y']
+        z1 = self.vertex[self.rotation_normal[n_face]['b']]['z']
+
+        x2 = self.vertex[self.rotation_normal[n_face]['c']]['x']
+        y2 = self.vertex[self.rotation_normal[n_face]['c']]['y']
+        z2 = self.vertex[self.rotation_normal[n_face]['c']]['z']
+
+        x3 = self.vertex[self.rotation_normal[n_face]['d']]['x']
+        y3 = self.vertex[self.rotation_normal[n_face]['d']]['y']
+        z3 = self.vertex[self.rotation_normal[n_face]['d']]['z']
+        kwargs = { 'x0': x0, 'y0': y0, 'z0': z0,
+                   'x1': x1, 'y1': y1, 'z1': z1,
+                   'x2': x2, 'y2': y2, 'z2': z2,
+                   'x3': x3, 'y3': y3, 'z3': z3 }
+        return kwargs

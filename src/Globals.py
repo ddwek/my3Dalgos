@@ -51,5 +51,7 @@ Object = {
            "face": [],
            "center": [],
            "normal": [],
-           "fill_lst": [],
+           "faces_order": [],
+           "rotation_center": [],
+           "rotation_normal": [],
 }

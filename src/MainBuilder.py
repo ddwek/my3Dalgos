@@ -33,7 +33,7 @@ class MainBuilder:
     calc = None
     drawing_area = []
 
-    sf = 10
+    sf = 10 
     n_confs = 0
     VtxSel = []
     was_it_rotated = False
@@ -74,25 +74,30 @@ class MainBuilder:
         else:
             self.n_confs += 1
         self.lf = my3DalgosFile ("../data/Object.my3Dalgos")
-        kwargs = self.lf.get_pov ()
-        Environment['pov'] = self.calc.get_pov (True, **kwargs)
+        Environment['pov'] = self.lf.get_pov ()
         for i in range (self.lf.get_n_vertex ()):
             Environment['VertexHover'].append (False)
             Environment['VertexSelect'].append (False)
             Object['vertex'].append ({})
-            Object['vertex'][i] = self.lf.get_vertex (i)
+            Object['vertex'][i] = self.lf.get_vertex (False, i)
         for i in range (self.lf.get_n_edges ()):
             Object['edge'].append ({})
-            Object['edge'][i] = self.lf.get_edge (i)
+            Object['edge'][i] = self.lf.get_edge (False, i)
         for i in range (self.lf.get_n_faces ()):
             Object['face'].append ({})
-            Object['face'][i] = self.lf.get_face (i)
+            Object['face'][i] = self.lf.get_face (False, i)
         for i in range (self.lf.get_n_centers ()):
             Object['center'].append ({})
-            Object['center'][i] = self.lf.get_center (i)
+            Object['center'][i] = self.lf.get_center (False, i)
         for i in range (self.lf.get_n_normals ()):
             Object['normal'].append ({})
-            Object['normal'][i] = self.lf.get_normal (i)
+            Object['normal'][i] = self.lf.get_normal (False, i)
+        for i in range (self.lf.get_n_rotation_centers ()):
+            Object['rotation_center'].append ({})
+            Object['rotation_center'][i] = self.lf.get_rotation_center (True, i)
+        for i in range (self.lf.get_n_rotation_normals ()):
+            Object['rotation_normal'].append ({})
+            Object['rotation_normal'][i] = self.lf.get_rotation_normal (True, i)
 
     def button_press_cb (self, *args):
         cx = 480.0 / 2.0
@@ -158,7 +163,7 @@ class MainBuilder:
     # read it, study it and modify it. I'm not using AI to do what I really
     # love to do and if you're going to join us on this project with
     # collaborative work, you shouldn't either!!!
-    def calc_rotation (self, main_axis, /, *vtx):
+    def calc_rotation (self, main_axis, /, **faces):
         if (main_axis == 'x'):
             angle = 'theta'
             axis_0 = 'y'
@@ -172,134 +177,96 @@ class MainBuilder:
             axis_0 = 'x'
             axis_1 = 'y'
 
-        for i in range (len (*vtx)):
-            # We are not working with triangles, just rectangular faces so far
-            if (Rotation[angle] >= (i + 0) * 90 and Rotation[angle] < (i + 1) * 90):
-                v_a = vtx[0][(i + 0) & 3]
-                v_b = vtx[0][(i + 1) & 3]
-                axis = axis_0
-                self.rotate_edge (v_a, v_b, axis, angle, i * 90)
-                v_a = vtx[0][(i + 1) & 3]
-                v_b = vtx[0][(i + 2) & 3]
-                axis = axis_1
-                self.rotate_edge (v_a, v_b, axis, angle, i * 90)
-                v_a = vtx[0][(i + 2) & 3]
-                v_b = vtx[0][(i + 3) & 3]
-                axis = axis_0
-                self.rotate_edge (v_a, v_b, axis, angle, i * 90)
-                v_a = vtx[0][(i + 3) & 3]
-                v_b = vtx[0][(i + 0) & 3]
-                axis = axis_1
-                self.rotate_edge (v_a, v_b, axis, angle, i * 90)
+        for f in range (2):
+            if (f & 1 == 0):
+                face = faces['face0']
+            else:
+                face = faces['face1']
+            face = self.lf.get_face (True, face)
+            for i in range (len (face)):
+                # We are not working with triangles, just rectangular faces so far
+                if (Rotation[angle] >= (i + 0) * 90 and Rotation[angle] < (i + 1) * 90):
+                    v_a = face[chr (((i + 0) & 3) + ord ('a'))]
+                    v_b = face[chr (((i + 1) & 3) + ord ('a'))]
+                    axis = axis_0
+                    self.rotate_edge (v_a, v_b, axis, angle, i * 90)
+                    v_a = face[chr (((i + 1) & 3) + ord ('a'))]
+                    v_b = face[chr (((i + 2) & 3) + ord ('a'))]
+                    axis = axis_1
+                    self.rotate_edge (v_a, v_b, axis, angle, i * 90)
+                    v_a = face[chr (((i + 2) & 3) + ord ('a'))]
+                    v_b = face[chr (((i + 3) & 3) + ord ('a'))]
+                    axis = axis_0
+                    self.rotate_edge (v_a, v_b, axis, angle, i * 90)
+                    v_a = face[chr (((i + 3) & 3) + ord ('a'))]
+                    v_b = face[chr (((i + 0) & 3) + ord ('a'))]
+                    axis = axis_1
+                    self.rotate_edge (v_a, v_b, axis, angle, i * 90)
 
-    # Why do calc_center_rotation () / calc_normal_rotation () are independent
-    # methods and calc_rotation () is not used for its purpose instead? At
-    # first, let's look the former ones. The following functions modify each
-    # vertex of the object in two axis at a time, while the latter just does
-    # it in one axis. That's because the @vtx_b[axis_0] needs to be defined to
-    # a well-known value, which is the center of the next face, clockwise or
-    # counter-clockwise. However, that's no needed when you rotate a vertex
-    # belonging to an arbitrary face since the reference point for each vertex
-    # is the following one within its own face.
-    def calc_center_rotation (self, main_axis, /, *cnt):
+    # Why do we have both calc_rotation() to rotate object's vertices and
+    # calc_rotation_entity() to rotate face centers and normals? Let's
+    # look at the former one. Such a function modifies each vertex
+    # of the object in just one axis at a time, while the latter does
+    # it in one axis. That's because the @vtx_b[axis_0] needs to be
+    # defined to a well-known value, which is the center of the next face,
+    # clockwise or counter-clockwise. However, that's not needed when you
+    # rotate a vertex belonging to an arbitrary face since the reference
+    # point for each vertex is the following one within its own face.
+    def calc_rotation_entity (self, ent_str, main_axis, /, *ref, **entity):
         if (main_axis == 'x'):
             angle = 'theta'
             axis_0 = 'y'
             axis_1 = 'z'
-            ref = [ 4, 2, 5, 3 ]
         elif (main_axis == 'y'):
             angle = 'psi'
             axis_0 = 'x'
             axis_1 = 'z'
-            ref = [ 0, 4, 1, 5 ]
         elif (main_axis == 'z'):
             angle = 'phi'
             axis_0 = 'x'
             axis_1 = 'y'
-            ref = [ 0, 2, 1, 3 ]
 
-        for i in range (len (*cnt)):
+        if (ent_str == 'center'):
+            method = self.lf.get_center
+        else:
+            method = self.lf.get_normal
+        for i in range (len (entity)):
             if (Rotation[angle] >= (i + 0) * 90 and Rotation[angle] < (i + 1) * 90):
-                v_a = cnt[0][(i + 1) & 3]
-                vtx_a = Object['center'][v_a]
-                vtx_b = self.lf.get_center (ref[0])
+                v_a = entity[chr (((i + 1) & 3) + ord ('a'))]
+                vtx_a = Object[ent_str][v_a]
+                vtx_b = method (False, ref[0])
                 vtx_a[axis_0] = vtx_a[axis_0] + (Rotation[angle] - i * 90) * (vtx_b[axis_0] - vtx_a[axis_0]) / 360
                 vtx_a[axis_1] = vtx_a[axis_1] + (Rotation[angle] - i * 90) * (vtx_b[axis_1] - vtx_a[axis_1]) / 360
-                Object['center'][v_a] = vtx_a
-                v_a = cnt[0][(i + 2) & 3]
-                vtx_a = Object['center'][v_a]
-                vtx_b = self.lf.get_center (ref[1])
+                Object[ent_str][v_a] = vtx_a
+                v_a = entity[chr (((i + 2) & 3) + ord ('a'))]
+                vtx_a = Object[ent_str][v_a]
+                vtx_b = method (False, ref[1])
                 vtx_a[axis_0] = vtx_a[axis_0] + (Rotation[angle] - i * 90) * (vtx_b[axis_0] - vtx_a[axis_0]) / 360
                 vtx_a[axis_1] = vtx_a[axis_1] + (Rotation[angle] - i * 90) * (vtx_b[axis_1] - vtx_a[axis_1]) / 360
-                Object['center'][v_a] = vtx_a
-                v_a = cnt[0][(i + 3) & 3]
-                vtx_a = Object['center'][v_a]
-                vtx_b = self.lf.get_center (ref[2])
+                Object[ent_str][v_a] = vtx_a
+                v_a = entity[chr (((i + 3) & 3) + ord ('a'))]
+                vtx_a = Object[ent_str][v_a]
+                vtx_b = method (False, ref[2])
                 vtx_a[axis_0] = vtx_a[axis_0] + (Rotation[angle] - i * 90) * (vtx_b[axis_0] - vtx_a[axis_0]) / 360
                 vtx_a[axis_1] = vtx_a[axis_1] + (Rotation[angle] - i * 90) * (vtx_b[axis_1] - vtx_a[axis_1]) / 360
-                Object['center'][v_a] = vtx_a
-                v_a = cnt[0][(i + 0) & 3]
-                vtx_a = Object['center'][v_a]
-                vtx_b = self.lf.get_center (ref[3])
+                Object[ent_str][v_a] = vtx_a
+                v_a = entity[chr (((i + 0) & 3) + ord ('a'))]
+                vtx_a = Object[ent_str][v_a]
+                vtx_b = method (False, ref[3])
                 vtx_a[axis_0] = vtx_a[axis_0] + (Rotation[angle] - i * 90) * (vtx_b[axis_0] - vtx_a[axis_0]) / 360
                 vtx_a[axis_1] = vtx_a[axis_1] + (Rotation[angle] - i * 90) * (vtx_b[axis_1] - vtx_a[axis_1]) / 360
-                Object['center'][v_a] = vtx_a
+                Object[ent_str][v_a] = vtx_a
 
-    # In future versions, this could be migrated to the precedent method by
-    # just keeping things simple. For example, we could add an extra parameter
-    # to it indicating that we want to work on center or normal vertices
-    def calc_normal_rotation (self, main_axis, /, *normal):
-        if (main_axis == 'x'):
-            angle = 'theta'
-            axis_0 = 'y'
-            axis_1 = 'z'
-            ref = [ 4, 2, 5, 3 ]
-        elif (main_axis == 'y'):
-            angle = 'psi'
-            axis_0 = 'x'
-            axis_1 = 'z'
-            ref = [ 0, 4, 1, 5 ]
-        elif (main_axis == 'z'):
-            angle = 'phi'
-            axis_0 = 'x'
-            axis_1 = 'y'
-            ref = [ 0, 2, 1, 3 ]
-
-        for i in range (len (*normal)):
-            if (Rotation[angle] >= (i + 0) * 90 and Rotation[angle] < (i + 1) * 90):
-                v_a = normal[0][(i + 1) & 3]
-                vtx_a = Object['normal'][v_a]
-                vtx_b = self.lf.get_center (ref[0])
-                vtx_a[axis_0] = vtx_a[axis_0] + (Rotation[angle] - i * 90) * (vtx_b[axis_0] - vtx_a[axis_0]) / 360
-                vtx_a[axis_1] = vtx_a[axis_1] + (Rotation[angle] - i * 90) * (vtx_b[axis_1] - vtx_a[axis_1]) / 360
-                Object['normal'][v_a] = vtx_a
-                v_a = normal[0][(i + 2) & 3]
-                vtx_a = Object['normal'][v_a]
-                vtx_b = self.lf.get_center (ref[1])
-                vtx_a[axis_0] = vtx_a[axis_0] + (Rotation[angle] - i * 90) * (vtx_b[axis_0] - vtx_a[axis_0]) / 360
-                vtx_a[axis_1] = vtx_a[axis_1] + (Rotation[angle] - i * 90) * (vtx_b[axis_1] - vtx_a[axis_1]) / 360
-                Object['normal'][v_a] = vtx_a
-                v_a = normal[0][(i + 3) & 3]
-                vtx_a = Object['normal'][v_a]
-                vtx_b = self.lf.get_center (ref[2])
-                vtx_a[axis_0] = vtx_a[axis_0] + (Rotation[angle] - i * 90) * (vtx_b[axis_0] - vtx_a[axis_0]) / 360
-                vtx_a[axis_1] = vtx_a[axis_1] + (Rotation[angle] - i * 90) * (vtx_b[axis_1] - vtx_a[axis_1]) / 360
-                Object['normal'][v_a] = vtx_a
-                v_a = normal[0][(i + 0) & 3]
-                vtx_a = Object['normal'][v_a]
-                vtx_b = self.lf.get_center (ref[3])
-                vtx_a[axis_0] = vtx_a[axis_0] + (Rotation[angle] - i * 90) * (vtx_b[axis_0] - vtx_a[axis_0]) / 360
-                vtx_a[axis_1] = vtx_a[axis_1] + (Rotation[angle] - i * 90) * (vtx_b[axis_1] - vtx_a[axis_1]) / 360
-                Object['normal'][v_a] = vtx_a
-
-    def misc_remove_duplicates (self, lst, n_key):
-        for i in range (len (lst)):
+    def misc_remove_duplicates (self, src_lst, ref_lst):
+        i = 0
+        while (len (src_lst) != len (ref_lst)):
             try:
-                if (lst[i][n_key] == lst[i + 1][n_key]):
-                    del lst[i]
+                if (src_lst[i][1] == src_lst[i + 1][1] and src_lst[i][0] == src_lst[i + 1][0]):
+                    del src_lst[i + 1]
+                    i -= 1
             except IndexError:
                 i = 0
-        return lst
+            i += 1
 
     def get_drawing_area (self, n):
         return self.builder.get_object ('drawing_' + str (n))
@@ -312,36 +279,26 @@ class MainBuilder:
         self.cr = cr
         cr.save ()
         cr.set_source_rgba (0.1, 0.1, 0.1, 1.0)
-        cr.rectangle (0, 0, 480, 270)
-        cr.fill ()
+        cr.paint ()
         del self.drawing_area[3:]
         kwargs = { 'cr': cr, 'drawing_id': args[2] }
         self.drawing_area.append (DrawArea (**kwargs))
-
         cr.save ()
-        Environment['pov'] = self.lf.get_pov ()
-        self.drawing_area[0].render_pov (**Environment['pov'])
 
-        # This works fine for the default object, which is a cube, but we'll
-        # need to avoid hardcode it and parameterize it as much as we can
-        for i in ((0, 1, 2, 3), (4, 5, 6, 7)):
-            self.calc_rotation ('x', i)
-        for i in ((0, 4, 7, 3), (1, 5, 6, 2)):
-            self.calc_rotation ('y', i)
-        for i in ((0, 4, 5, 1), (3, 7, 6, 2)):
-            self.calc_rotation ('z', i)
-
-        self.calc_center_rotation ('x', (4, 2, 5, 3))
-        self.calc_center_rotation ('y', (0, 4, 1, 5))
-        self.calc_center_rotation ('z', (0, 2, 1, 3))
-        self.calc_normal_rotation ('x', (4, 2, 5, 3))
-        self.calc_normal_rotation ('y', (0, 4, 1, 5))
-        self.calc_normal_rotation ('z', (0, 2, 1, 3))
-        kwargs = {}
-        del Object['fill_lst'][:]
+        for i in (('x', 0, 1), ('y', 2, 3), ('z', 4, 5)):
+            self.calc_rotation (i[0], **{ 'face0': i[1], 'face1': i[2] })
+        for i in (('x', 0), ('y', 1), ('z', 2)):
+            args = self.lf.get_rotation_center (True, i[1]).values ()
+            kwargs = self.lf.get_rotation_center (True, i[1])
+            self.calc_rotation_entity ('center', i[0], *args, **kwargs)
+            args = self.lf.get_rotation_normal (True, i[1]).values ()
+            kwargs = self.lf.get_rotation_normal (True, i[1])
+            self.calc_rotation_entity ('normal', i[0], *args, **kwargs)
 
         # Take a look at CalcObjects.py to find the reasons we found to
         # make @self.calc.order_to_fill works fine
+        kwargs = {}
+        del Object['faces_order'][:]
         for ref in range (6):
             for face_to_try in range (6):
                 if (ref != face_to_try):
@@ -351,7 +308,7 @@ class MainBuilder:
                     kwargs['x1'] = Object['normal'][ref]['x']
                     kwargs['y1'] = Object['normal'][ref]['y']
                     kwargs['z1'] = Object['normal'][ref]['z']
-                    face = self.calc.get_face (False, **Object['face'][ref])
+                    face = self.calc.get_face (**Object['face'][ref])
                     kwargs['coords_x0'] = face['x0']
                     kwargs['coords_y0'] = face['y0']
                     kwargs['coords_x1'] = face['x1']
@@ -361,48 +318,14 @@ class MainBuilder:
                     kwargs['coords_x3'] = face['x3']
                     kwargs['coords_y3'] = face['y3']
                     self.calc.order_to_fill (face_to_try, ref, **kwargs)
-        Object['fill_lst'] = sorted (Object['fill_lst'], key = itemgetter (2), reverse = True)
-        self.misc_remove_duplicates (Object['fill_lst'], 1)
+        Object['faces_order'] = sorted (Object['faces_order'], key = itemgetter (1, 0), reverse = True)
+        self.misc_remove_duplicates (Object['faces_order'], Object['face'])
+        for i in range (len (Object['faces_order'])):
+            n_face = Object['faces_order'][i][0]
+            self.drawing_area[0].render_face (self.lf.get_face (True, n_face), n_face)
 
-        # And here is where we render each face according to which faces
-        # should be filled first and most likely they were hidden by the
-        # last faces to draw
-        for i in range (len (Object['fill_lst'])):
-            face = Object['fill_lst'][i]
-            match (face[0]):
-                case 0:
-                    vtx = (0, 1, 2, 3)
-                    cr.set_source_rgba (1.0, 0.0, 0.0, 1.0)
-                case 1:
-                    vtx = (4, 5, 6, 7)
-                    cr.set_source_rgba (0.0, 1.0, 0.0, 1.0)
-                case 2:
-                    vtx = (1, 5, 6, 2)
-                    cr.set_source_rgba (1.0, 1.0, 0.0, 1.0)
-                case 3:
-                    vtx = (0, 4, 7, 3)
-                    cr.set_source_rgba (0.0, 0.0, 1.0, 1.0)
-                case 4:
-                    vtx = (3, 7, 6, 2)
-                    cr.set_source_rgba (0.0, 1.0, 1.0, 1.0)
-                case 5:
-                    vtx = (0, 4, 5, 1)
-                    cr.set_source_rgba (1.0, 0.0, 1.0, 1.0)
-            vtx_a = Object['vertex'][vtx[0]]
-            vtx_b = Object['vertex'][vtx[1]]
-            vtx_c = Object['vertex'][vtx[2]]
-            vtx_d = Object['vertex'][vtx[3]]
-            vtx_a = self.calc.get_vertex (False, **vtx_a)
-            vtx_b = self.calc.get_vertex (False, **vtx_b)
-            vtx_c = self.calc.get_vertex (False, **vtx_c)
-            vtx_d = self.calc.get_vertex (False, **vtx_d)
-            cr.move_to (240.0 + vtx_a['x'], 135.0 + vtx_a['y'])
-            cr.line_to (240.0 + vtx_b['x'], 135.0 + vtx_b['y'])
-            cr.line_to (240.0 + vtx_c['x'], 135.0 + vtx_c['y'])
-            cr.line_to (240.0 + vtx_d['x'], 135.0 + vtx_d['y'])
-            cr.line_to (240.0 + vtx_a['x'], 135.0 + vtx_a['y'])
-            cr.fill ()
-
+        Environment['pov'] = self.lf.get_pov ()
+        self.drawing_area[0].render_pov (**Environment['pov'])
         cr.restore ()
 
     def key_press_cb (self, *args):
@@ -496,13 +419,13 @@ class MainBuilder:
 
         if (self.was_it_rotated == False):
             for i in range (self.lf.get_n_vertex ()):
-                tr_kwargs = self.lf.get_vertex (i)
+                tr_kwargs = self.lf.get_vertex (False, i)
                 tr_kwargs['x'] += 0.1
                 tr_kwargs['y'] += Translation['object']['y_tr']
                 tr_kwargs['z'] += Translation['object']['z_tr']
                 Object['vertex'][i] = tr_kwargs
             for i in range (self.lf.get_n_edges ()):
-                tr_kwargs = self.lf.get_edge (i)
+                tr_kwargs = self.lf.get_edge (False, i)
                 tr_kwargs['x0'] += 0.1
                 tr_kwargs['x1'] += Translation['object']['x_tr']
                 tr_kwargs['y0'] += Translation['object']['y_tr']
@@ -511,13 +434,13 @@ class MainBuilder:
                 tr_kwargs['z1'] += Translation['object']['z_tr']
                 Object['edge'][i] = tr_kwargs
             for i in range (self.lf.get_n_centers ()):
-                tr_kwargs = self.lf.get_center (i)
+                tr_kwargs = self.lf.get_center (False, i)
                 tr_kwargs['x'] += 0.1
                 tr_kwargs['y'] += Translation['object']['y_tr']
                 tr_kwargs['z'] += Translation['object']['z_tr']
                 Object['center'][i] = tr_kwargs
             for i in range (self.lf.get_n_normals ()):
-                tr_kwargs = self.lf.get_normal (i)
+                tr_kwargs = self.lf.get_normal (False, i)
                 tr_kwargs['x'] += 0.1
                 tr_kwargs['y'] += Translation['object']['y_tr']
                 tr_kwargs['z'] += Translation['object']['z_tr']

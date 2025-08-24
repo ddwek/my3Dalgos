@@ -41,9 +41,7 @@ from Globals import *
 class CalcObjects:
     sf = 10
 
-    def get_2D_point (self, raw_data, is_pov, /, **kwargs):
-        if (raw_data == True):
-            return kwargs
+    def get_2D_point (self, is_pov, /, **kwargs):
         rel_x = [ 0, 0, 0 ]
         rel_y = [ 0, 0, 0 ]
         if (is_pov):
@@ -61,9 +59,7 @@ class CalcObjects:
         y = (rel_y[0] + rel_y[1] + rel_y[2])
         return { 'x': x, 'y': y }
 
-    def get_2D_line (self, raw_data, /, **kwargs):
-        if (raw_data == True):
-            return kwargs
+    def get_2D_line (self, /, **kwargs):
         rel_x = [ 0, 0, 0 ]
         rel_y = [ 0, 0, 0 ]
         tr = Translation['object']
@@ -87,9 +83,7 @@ class CalcObjects:
         y1 = (rel_y[0] + rel_y[1] + rel_y[2])
         return { 'x0': x0, 'y0': y0, 'x1': x1, 'y1': y1 }
 
-    def get_2D_face (self, raw_data, /, **kwargs):
-        if (raw_data == True):
-            return kwargs
+    def get_2D_face (self, /, **kwargs):
         rel_x = [ 0, 0, 0 ]
         rel_y = [ 0, 0, 0 ]
         tr = Translation['object']
@@ -132,43 +126,35 @@ class CalcObjects:
         return { 'x0': x0, 'y0': y0, 'x1': x1, 'y1': y1,
                  'x2': x2, 'y2': y2, 'x3': x3, 'y3': y3 }
 
-    def get_pov (self, raw_data, /, **kwargs):
-        return self.get_2D_point (raw_data, True, **kwargs)
+    def get_pov (self, /, **kwargs):
+        return self.get_2D_point (True, **kwargs)
 
-    def get_vertex (self, raw_data, /, **kwargs):
-        return self.get_2D_point (raw_data, False, **kwargs)
+    def get_vertex (self, /, **kwargs):
+        return self.get_2D_point (False, **kwargs)
 
-    def get_edge (self, raw_data, /, **kwargs):
-        return self.get_2D_line (raw_data, **kwargs)
+    def get_edge (self, /, **kwargs):
+        return self.get_2D_line (**kwargs)
 
-    def get_face (self, raw_data, /, **kwargs):
-        return self.get_2D_face (raw_data, **kwargs)
+    def get_face (self, /, **kwargs):
+        return self.get_2D_face (**kwargs)
 
-    def get_center (self, raw_data, /, **kwargs):
-        return self.get_2D_point (raw_data, False, **kwargs)
+    def get_center (self, /, **kwargs):
+        return self.get_2D_point (False, **kwargs)
 
-    def get_normal (self, raw_data, /, **kwargs):
-        return self.get_2D_point (raw_data, False, **kwargs)
+    def get_normal (self, /, **kwargs):
+        return self.get_2D_point (False, **kwargs)
+
+    def get_rotation_center (self, /, **kwargs):
+        return self.get_2D_face (**kwargs)
+
+    def get_rotation_normal (self, /, **kwargs):
+        return self.get_2D_face (**kwargs)
 
     def order_to_fill (self, face, ref, /, **kwargs):
         new = 0
         old = 0
         step = 10
         dstep = -1
-
-        match (face):
-            case 0:
-                color = 'red'
-            case 1:
-                color = 'green'
-            case 2:
-                color = 'blue'
-            case 3:
-                color = 'yellow'
-            case 4:
-                color = 'magenta'
-            case 5:
-                color = 'cyan'
 
         cnt_x = kwargs['x0'] # face
         cnt_y = kwargs['y0']
@@ -206,9 +192,9 @@ class CalcObjects:
             else:
                 old = new
             if ((old < 0.0 and new > 0.0) or (old >= 0.0 and new <= 0.0)):
-                cnt = self.get_vertex (False, **center)
+                cnt = self.get_vertex (**center)
                 if not (cnt['x'] >= kwargs['coords_x0'] and cnt['x'] <= kwargs['coords_x1'] and
                         cnt['y'] >= kwargs['coords_y0'] and cnt['y'] <= kwargs['coords_y1']):
                     absv = sqrt ((pov['x'] - center['x']) ** 2 + (pov['y'] - center['y']) ** 2 + (pov['z'] - center['z']) ** 2)
-                    Object['fill_lst'].append ((face, color, absv))
+                    Object['faces_order'].append ((face, absv))
                     break
